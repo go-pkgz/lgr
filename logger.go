@@ -514,5 +514,16 @@ func isStreamsSame(s1, s2 io.Writer) bool {
 		}
 		return os.SameFile(outStat, errStat)
 	}
+	return sameWriter(s1, s2)
+}
+
+// sameWriter compares two writers. Comparing two values of the same type that can't be compared, a writer made
+// of a func for one, panics, so such writers are treated as distinct streams.
+func sameWriter(s1, s2 io.Writer) (same bool) {
+	defer func() {
+		if recover() != nil {
+			same = false
+		}
+	}()
 	return s1 == s2
 }
