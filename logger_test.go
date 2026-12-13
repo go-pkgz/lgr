@@ -554,7 +554,56 @@ func TestIsStreamsSame(t *testing.T) {
 		sout, serr := buf1, buf2
 		assert.False(t, isStreamsSame(sout, serr))
 	}
+	{ // with a writer func, which can't be compared
+		w := writerFunc(func(p []byte) (int, error) { return len(p), nil })
+		assert.False(t, isStreamsSame(w, w))
+	}
+	{ // with a comparable struct holding a writer func
+		w := wrappedWriter{w: writerFunc(func(p []byte) (int, error) { return len(p), nil })}
+		assert.False(t, isStreamsSame(w, w))
+	}
+	{ // with a struct writer holding a nil interface, which can be compared
+		w := taggedWriter{w: &bytes.Buffer{}}
+		require.Nil(t, w.tag)
+		assert.True(t, isStreamsSame(w, w))
+	}
+	{ // with a struct writer holding an empty array of a type that can't be compared
+		w := wrappedWriter{w: emptyArrayWriter{}}
+		assert.False(t, isStreamsSame(w, w))
+	}
 }
+
+func TestNewWithWriterFuncs(t *testing.T) {
+	var out, errOut bytes.Buffer
+	l := New(Out(writerFunc(out.Write)), Err(writerFunc(errOut.Write)), Msec)
+	l.now = func() time.Time { return time.Date(2018, 1, 7, 13, 2, 34, 0, time.Local) }
+	l.Logf("ERROR something")
+	assert.Equal(t, "2018/01/07 13:02:34.000 ERROR something\n", out.String())
+	assert.Equal(t, "2018/01/07 13:02:34.000 ERROR something\n", errOut.String())
+}
+
+// writerFunc is an io.Writer made of a func, a type that can't be compared
+type writerFunc func(p []byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+// wrappedWriter is a comparable type, but comparing two of them panics when the writer inside is a func
+type wrappedWriter struct{ w interface{ Write(p []byte) (int, error) } }
+
+func (w wrappedWriter) Write(p []byte) (int, error) { return w.w.Write(p) }
+
+// taggedWriter is a comparable writer type with an interface field left nil
+type taggedWriter struct {
+	w   interface{ Write(p []byte) (int, error) }
+	tag any
+}
+
+func (w taggedWriter) Write(p []byte) (int, error) { return w.w.Write(p) }
+
+// emptyArrayWriter has a field of a type that can't be compared, even with no elements
+type emptyArrayWriter struct{ _ [0]func() }
+
+func (emptyArrayWriter) Write(p []byte) (int, error) { return len(p), nil }
 
 func BenchmarkNoDbgNoFormat(b *testing.B) {
 	rout, rerr := bytes.NewBuffer([]byte{}), bytes.NewBuffer([]byte{})
