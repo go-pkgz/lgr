@@ -317,7 +317,7 @@ type callerInfo struct {
 	Pkg      string
 }
 
-// calldepth 0 identifying the caller of reportCaller()
+// calldepth 0 identifies the caller of the method that called logf, such as Logf
 func (l *Logger) reportCaller(calldepth int) (res callerInfo) {
 
 	// caller gets file, line number abd function name via runtime.Callers
@@ -343,8 +343,8 @@ func (l *Logger) reportCaller(calldepth int) (res callerInfo) {
 		return frame.File, frame.Line, frame.Function
 	}
 
-	// add 5 to adjust stack level because it was called from 3 nested functions added by lgr, i.e. caller,
-	// reportCaller and logf, plus 2 frames by runtime
+	// add 5 to adjust stack level because it was called from 4 nested functions of lgr, i.e. caller, reportCaller,
+	// logf and Logf, plus the frame of runtime.Callers
 	return l.newCallerInfo(caller(calldepth + 2 + 3))
 }
 
@@ -491,7 +491,7 @@ func (l *Logger) levelMapper(level string) mapFunc {
 	return func(s string) string { return s }
 }
 
-// getDump reads runtime stack and returns as a string
+// getDump returns the stacks of all goroutines, up to 5MB
 func getDump() []byte {
 	maxSize := 5 * 1024 * 1024
 	stacktrace := make([]byte, maxSize)
