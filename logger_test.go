@@ -588,7 +588,9 @@ type writerFunc func(p []byte) (int, error)
 func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
 
 // wrappedWriter is a comparable type, but comparing two of them panics when the writer inside is a func
-type wrappedWriter struct{ w interface{ Write(p []byte) (int, error) } }
+type wrappedWriter struct {
+	w interface{ Write(p []byte) (int, error) }
+}
 
 func (w wrappedWriter) Write(p []byte) (int, error) { return w.w.Write(p) }
 
@@ -955,4 +957,20 @@ func TestLoggerKeepsLineEndFromSecrets(t *testing.T) {
 func callerLine() int {
 	_, _, line, _ := runtime.Caller(1)
 	return line
+}
+
+func TestLogger_UsableAfterWriterPanics(t *testing.T) {
+	calls := 0
+	l := New(Out(writerFunc(func(p []byte) (int, error) {
+		calls++
+		if calls == 1 {
+			panic("writer failed")
+		}
+		return len(p), nil
+	})))
+	require.Panics(t, func() { l.Logf("INFO first") })
+	require.True(t, l.lock.TryLock(), "the lock is released")
+	l.lock.Unlock()
+	l.Logf("INFO second")
+	assert.Equal(t, 2, calls)
 }
