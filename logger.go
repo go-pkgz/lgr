@@ -49,6 +49,7 @@ var (
 	// match function names because source directories vary between builds
 	reTraceDefault = regexp.MustCompile(`(?m)^.*github\.com/go-pkgz/lgr\.\(\*Logger\)\.(?:logf|Logf)\([^\n]*\n[^\n]*\n`)
 	reTraceStd     = regexp.MustCompile(`.*/log/log\.go.*\n`)
+	reLevelBraces  = regexp.MustCompile(`\[\{\{-?\s*\.Level\s*-?\}\}\]`)
 )
 
 // Logger provided simple logger with basic support of levels. Thread safe
@@ -132,8 +133,8 @@ func New(options ...Option) *Logger {
 	}
 
 	// set *On flags once for optimization on multiple Logf calls
-	res.callerOn = strings.Contains(res.format, "{{.Caller") || res.callerFile || res.callerFunc || res.callerPkg
-	res.levelBracesOn = strings.Contains(res.format, "[{{.Level}}]") || res.levelBraces
+	res.callerOn = strings.Contains(res.format, ".Caller") || res.callerFile || res.callerFunc || res.callerPkg
+	res.levelBracesOn = reLevelBraces.MatchString(res.format) || res.levelBraces
 
 	res.sameStream = isStreamsSame(res.stdout, res.stderr)
 

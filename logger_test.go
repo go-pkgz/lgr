@@ -607,6 +607,28 @@ type emptyArrayWriter struct{ _ [0]func() }
 
 func (emptyArrayWriter) Write(p []byte) (int, error) { return len(p), nil }
 
+func TestLoggerFormatSpacing(t *testing.T) {
+	tbl := []struct{ format, msg, want string }{
+		{`{{.Level}} {{.CallerLine}} {{.Message}}`, "WARN test", "WARN  LINE test\n"},
+		{`{{ .Level }} {{ .CallerLine }} {{ .Message }}`, "WARN test", "WARN  LINE test\n"},
+		{`{{.Level}} {{printf "%d" .CallerLine}} {{.Message}}`, "WARN test", "WARN  LINE test\n"},
+		{`{{.Level}} {{- /* no space */ -}} {{- .CallerLine}} {{.Message}}`, "WARN test", "WARN LINE test\n"},
+		{`[{{.Level}}] {{.Message}}`, "WARN test", "[WARN]  test\n"},
+		{`[{{ .Level }}] {{ .Message }}`, "WARN test", "[WARN]  test\n"},
+		{`[{{- .Level -}}] {{.Message}}`, "WARN test", "[WARN]  test\n"},
+		{`[ {{.Level}} ] {{.Message}}`, "WARN [INFO ] test", "[ WARN  ] [INFO ] test\n"},
+	}
+	for _, tt := range tbl {
+		t.Run(tt.format, func(t *testing.T) {
+			out := bytes.Buffer{}
+			l := New(Out(&out), Err(&out), Format(tt.format))
+			_, _, line, _ := runtime.Caller(0)
+			l.Logf(tt.msg)
+			assert.Equal(t, strings.ReplaceAll(tt.want, "LINE", strconv.Itoa(line+1)), out.String())
+		})
+	}
+}
+
 func BenchmarkNoDbgNoFormat(b *testing.B) {
 	rout, rerr := bytes.NewBuffer([]byte{}), bytes.NewBuffer([]byte{})
 	l := New(Out(rout), Err(rerr))
