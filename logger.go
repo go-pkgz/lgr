@@ -247,6 +247,7 @@ func (l *Logger) logf(pc uintptr, format string, args ...any) {
 	}
 
 	l.lock.Lock()
+	defer l.lock.Unlock() // also when a writer panics, or every later line would wait for the lock
 	_, _ = l.stdout.Write(data)
 
 	// write to err as well for high levels, exit(1) on fatal and panic and dump stack on panic level
@@ -276,8 +277,6 @@ func (l *Logger) logf(pc uintptr, format string, args ...any) {
 		_, _ = l.stderr.Write(getDump())
 		l.fatal()
 	}
-
-	l.lock.Unlock()
 }
 
 // skips reports whether this logger drops messages at level lv, DEBUG without Debug or TRACE without Trace.
