@@ -716,9 +716,7 @@ func TestLogger_SecretsReadOncePerLine(t *testing.T) {
 		l.RemoveSecrets("token1")
 		return s + " token1"
 	}
-	mapper := nopMapper
-	mapper.MessageFunc = removeAndLeak
-	l = New(Out(rout), Err(rout), Secret("token1"), Map(mapper))
+	l = New(Out(rout), Err(rout), Secret("token1"), Map(Mapper{MessageFunc: removeAndLeak}))
 	l.now = func() time.Time { return time.Date(2018, 1, 7, 13, 2, 34, 0, time.Local) }
 
 	l.Logf("INFO first")
@@ -814,6 +812,35 @@ func TestLogger_MapperWithNilFuncs(t *testing.T) {
 			l.now = func() time.Time { return time.Date(2018, 1, 7, 13, 2, 34, 0, time.Local) }
 			require.NotPanics(t, func() { l.Logf("INFO something 123") })
 			assert.Equal(t, tt.want, rout.String())
+		})
+	}
+}
+
+func TestLogger_MappedLevelsAndMissingCaller(t *testing.T) {
+	mapper := Mapper{
+		TimeFunc:  func(string) string { return "time" },
+		WarnFunc:  func(s string) string { return "warn(" + s + ")" },
+		DebugFunc: func(s string) string { return "debug(" + s + ")" },
+		ErrorFunc: func(s string) string { return "error(" + s + ")" },
+	}
+	tbl := []struct {
+		name  string
+		level string
+		opts  []Option
+		want  string
+	}{
+		{"padded warning", "WARN ", []Option{LevelBraces}, "time warn([WARN ]) warn(msg)"},
+		{"trace", "TRACE", nil, "time debug(TRACE) debug(msg)"},
+		{"error", "ERROR", nil, "time error(ERROR) error(msg)"},
+		{"panic", "PANIC", nil, "time error(PANIC) error(msg)"},
+		{"fatal", "FATAL", nil, "time error(FATAL) error(msg)"},
+		{"missing function and package", "INFO ", []Option{CallerFunc, CallerPkg}, "time INFO  {} msg"},
+		{"missing file", "INFO ", []Option{CallerFile, CallerFunc, CallerPkg}, "time INFO  {:0} msg"},
+	}
+	for _, tt := range tbl {
+		t.Run(tt.name, func(t *testing.T) {
+			l := New(append(tt.opts, Map(mapper))...)
+			assert.Equal(t, tt.want, l.formatWithOptions(layout{Level: tt.level, Message: "msg"}))
 		})
 	}
 }
