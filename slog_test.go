@@ -366,9 +366,6 @@ func TestSlogWithOptions(t *testing.T) {
 		assert.Contains(t, source, "function", "Should include source function")
 	})
 
-	// we need to implement this test differently as there's a bug in how slog.Record captures caller info
-	// when used via our adapter. For now, we'll skip detailed assertions and focus on documentation.
-
 	t.Run("json format with lgr caller info and native format", func(t *testing.T) {
 		// this test verifies how caller info works in different adapter directions
 
@@ -767,7 +764,7 @@ func TestStringToLevel(t *testing.T) {
 	}
 }
 
-// TestExtractLevel tests the extractLevel function in slog.go
+// TestExtractLevel tests the extractLevel function in logger.go
 func TestExtractLevel(t *testing.T) {
 	tests := []struct {
 		msg         string

@@ -49,6 +49,7 @@ var (
 	// match function names because source directories vary between builds
 	reTraceDefault = regexp.MustCompile(`(?m)^.*github\.com/go-pkgz/lgr\.\(\*Logger\)\.(?:logf|Logf)\([^\n]*\n[^\n]*\n`)
 	reTraceStd     = regexp.MustCompile(`.*/log/log\.go.*\n`)
+	reLevelBraces  = regexp.MustCompile(`\[\{\{-?\s*\.Level\s*-?\}\}\]`)
 )
 
 // Logger provided simple logger with basic support of levels. Thread safe
@@ -132,8 +133,8 @@ func New(options ...Option) *Logger {
 	}
 
 	// set *On flags once for optimization on multiple Logf calls
-	res.callerOn = strings.Contains(res.format, "{{.Caller") || res.callerFile || res.callerFunc || res.callerPkg
-	res.levelBracesOn = strings.Contains(res.format, "[{{.Level}}]") || res.levelBraces
+	res.callerOn = strings.Contains(res.format, ".Caller") || res.callerFile || res.callerFunc || res.callerPkg
+	res.levelBracesOn = reLevelBraces.MatchString(res.format) || res.levelBraces
 
 	res.sameStream = isStreamsSame(res.stdout, res.stderr)
 
@@ -316,7 +317,7 @@ type callerInfo struct {
 	Pkg      string
 }
 
-// calldepth 0 identifying the caller of reportCaller()
+// calldepth 0 identifies the caller of the method that called logf, such as Logf
 func (l *Logger) reportCaller(calldepth int) (res callerInfo) {
 
 	// caller gets file, line number abd function name via runtime.Callers
@@ -342,8 +343,8 @@ func (l *Logger) reportCaller(calldepth int) (res callerInfo) {
 		return frame.File, frame.Line, frame.Function
 	}
 
-	// add 5 to adjust stack level because it was called from 3 nested functions added by lgr, i.e. caller,
-	// reportCaller and logf, plus 2 frames by runtime
+	// add 5 to adjust stack level because it was called from 4 nested functions of lgr, i.e. caller, reportCaller,
+	// logf and Logf, plus the frame of runtime.Callers
 	return l.newCallerInfo(caller(calldepth + 2 + 3))
 }
 
@@ -490,7 +491,7 @@ func (l *Logger) levelMapper(level string) mapFunc {
 	return func(s string) string { return s }
 }
 
-// getDump reads runtime stack and returns as a string
+// getDump returns the stacks of all goroutines, up to 5MB
 func getDump() []byte {
 	maxSize := 5 * 1024 * 1024
 	stacktrace := make([]byte, maxSize)
