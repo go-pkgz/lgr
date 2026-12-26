@@ -107,7 +107,6 @@ func New(options ...Option) *Logger {
 		stdout:      os.Stdout,
 		stderr:      os.Stderr,
 		callerDepth: 0,
-		mapper:      nopMapper,
 		reTrace:     reTraceDefault,
 	}
 	for _, opt := range options {
@@ -377,45 +376,35 @@ func (l *Logger) newCallerInfo(filePath string, line int, funcName string) (res 
 
 // speed-optimized version of formatter, used with individual options only, i.e. without Format call
 func (l *Logger) formatWithOptions(elems layout) (res string) {
-
-	orElse := func(flag bool, fnTrue func() string, fnFalse func() string) string {
-		if flag {
-			return fnTrue()
-		}
-		return fnFalse()
+	timeFormat := "2006/01/02 15:04:05"
+	if l.msec {
+		timeFormat = "2006/01/02 15:04:05.000"
 	}
-	nothing := func() string { return "" }
-
-	parts := make([]string, 0, 4)
-
-	dt := orElse(l.msec,
-		func() string { return elems.DT.Format("2006/01/02 15:04:05.000") },
-		func() string { return elems.DT.Format("2006/01/02 15:04:05") },
-	)
+	dt := elems.DT.Format(timeFormat)
 	if l.mapper.TimeFunc != nil {
 		dt = l.mapper.TimeFunc(dt)
 	}
 
-	parts = append(
-		parts,
-		dt,
-		l.levelMapper(elems.Level)(orElse(l.levelBraces,
-			func() string { return `[` + elems.Level + `]` },
-			func() string { return elems.Level },
-		)),
-	)
+	level, levelFunc := elems.Level, l.levelMapper(elems.Level)
+	if l.levelBraces {
+		level = "[" + level + "]"
+	}
+	if levelFunc != nil {
+		level = levelFunc(level)
+	}
 
+	parts := make([]string, 0, 4)
+	parts = append(parts, dt, level)
 	if l.callerFile || l.callerFunc || l.callerPkg {
 		var callerParts []string
-		v := orElse(l.callerFile, func() string { return elems.CallerFile + ":" + strconv.Itoa(elems.CallerLine) }, nothing)
-		if v != "" {
-			callerParts = append(callerParts, v)
+		if l.callerFile {
+			callerParts = append(callerParts, elems.CallerFile+":"+strconv.Itoa(elems.CallerLine))
 		}
-		if v := orElse(l.callerFunc, func() string { return elems.CallerFunc }, nothing); v != "" {
-			callerParts = append(callerParts, v)
+		if l.callerFunc && elems.CallerFunc != "" {
+			callerParts = append(callerParts, elems.CallerFunc)
 		}
-		if v := orElse(l.callerPkg, func() string { return elems.CallerPkg }, nothing); v != "" {
-			callerParts = append(callerParts, v)
+		if l.callerPkg && elems.CallerPkg != "" {
+			callerParts = append(callerParts, elems.CallerPkg)
 		}
 
 		caller := "{" + strings.Join(callerParts, " ") + "}"
@@ -427,10 +416,13 @@ func (l *Logger) formatWithOptions(elems layout) (res string) {
 
 	msg := elems.Message
 	if l.mapper.MessageFunc != nil {
-		msg = l.mapper.MessageFunc(elems.Message)
+		msg = l.mapper.MessageFunc(msg)
+	}
+	if levelFunc != nil {
+		msg = levelFunc(msg)
 	}
 
-	parts = append(parts, l.levelMapper(elems.Level)(msg))
+	parts = append(parts, msg)
 	return strings.Join(parts, " ")
 }
 
@@ -460,35 +452,19 @@ func extractLevel(line string) (level, msg string, found bool) {
 	return "INFO", line, false
 }
 
+// levelMapper returns the mapper function set for the level, nil if there is none
 func (l *Logger) levelMapper(level string) mapFunc {
-
-	nop := func(s string) string {
-		return s
-	}
-
 	switch level {
 	case "TRACE", "DEBUG":
-		if l.mapper.DebugFunc == nil {
-			return nop
-		}
 		return l.mapper.DebugFunc
 	case "INFO ":
-		if l.mapper.InfoFunc == nil {
-			return nop
-		}
 		return l.mapper.InfoFunc
 	case "WARN ":
-		if l.mapper.WarnFunc == nil {
-			return nop
-		}
 		return l.mapper.WarnFunc
 	case "ERROR", "PANIC", "FATAL":
-		if l.mapper.ErrorFunc == nil {
-			return nop
-		}
 		return l.mapper.ErrorFunc
 	}
-	return func(s string) string { return s }
+	return nil
 }
 
 // getDump returns the stacks of all goroutines, up to 5MB

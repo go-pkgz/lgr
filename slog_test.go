@@ -163,6 +163,12 @@ func TestSlogHandlerWithGroup(t *testing.T) {
 	assert.Contains(t, outStr, "request.method=\"GET\"")
 }
 
+func TestSlogHandlerWithNothingToAdd(t *testing.T) {
+	handler := lgr.ToSlogHandler(lgr.New(lgr.Out(io.Discard)))
+	assert.Same(t, handler, handler.WithAttrs(nil), "no attributes")
+	assert.Same(t, handler, handler.WithGroup(""), "no group name")
+}
+
 func TestSlogLevelFiltering(t *testing.T) {
 	// basic level filtering test
 	buff := bytes.NewBuffer([]byte{})
