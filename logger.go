@@ -236,8 +236,9 @@ func (l *Logger) logf(pc uintptr, format string, args ...any) {
 	}
 
 	if l.levelBracesOn { // rearrange space in short levels
-		data = bytes.Replace(data, []byte("[WARN ]"), []byte("[WARN] "), 1)
-		data = bytes.Replace(data, []byte("[INFO ]"), []byte("[INFO] "), 1)
+		if name := strings.TrimSuffix(elems.Level, " "); name != elems.Level {
+			data = bytes.Replace(data, []byte("["+name+" ]"), []byte("["+name+"] "), 1)
+		}
 	}
 	// hidden with the line end attached, so a secret ending in a newline still matches here,
 	// and the line end is put back when a secret took it, so the next line stays separate
