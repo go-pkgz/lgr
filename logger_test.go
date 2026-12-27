@@ -607,6 +607,18 @@ type emptyArrayWriter struct{ _ [0]func() }
 
 func (emptyArrayWriter) Write(p []byte) (int, error) { return len(p), nil }
 
+func TestFormatOverridesLevelBraces(t *testing.T) {
+	var out bytes.Buffer
+	for _, logger := range []*Logger{
+		New(Out(&out), LevelBraces, Format("{{.Message}}")),
+		New(Out(&out), Format("{{.Message}}"), LevelBraces),
+	} {
+		out.Reset()
+		logger.Logf("INFO copied [INFO ] and [WARN ] tags")
+		assert.Equal(t, "copied [INFO ] and [WARN ] tags\n", out.String())
+	}
+}
+
 func TestLoggerFormatSpacing(t *testing.T) {
 	tbl := []struct{ format, msg, want string }{
 		{`{{.Level}} {{.CallerLine}} {{.Message}}`, "WARN test", "WARN  LINE test\n"},

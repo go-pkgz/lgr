@@ -133,7 +133,7 @@ func New(options ...Option) *Logger {
 
 	// set *On flags once for optimization on multiple Logf calls
 	res.callerOn = strings.Contains(res.format, ".Caller") || res.callerFile || res.callerFunc || res.callerPkg
-	res.levelBracesOn = reLevelBraces.MatchString(res.format) || res.levelBraces
+	res.levelBracesOn = reLevelBraces.MatchString(res.format) || (res.format == "" && res.levelBraces)
 
 	res.sameStream = isStreamsSame(res.stdout, res.stderr)
 
