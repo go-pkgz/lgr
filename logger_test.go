@@ -427,6 +427,24 @@ func TestLoggerWithLevelBraces(t *testing.T) {
 	assert.Equal(t, "2018/01/07 13:02:34 [WARN]  some warning 123\n", rout.String())
 }
 
+func TestLoggerWithLevelBraces_KeepsTagsInMessage(t *testing.T) {
+	tbl := []struct{ msg, want string }{
+		{"INFO got [WARN ] tag", "2018/01/07 13:02:34 [INFO]  got [WARN ] tag\n"},
+		{"WARN got [INFO ] tag", "2018/01/07 13:02:34 [WARN]  got [INFO ] tag\n"},
+		{"WARN got [WARN ] tag", "2018/01/07 13:02:34 [WARN]  got [WARN ] tag\n"},
+		{"ERROR got [INFO ] and [WARN ] tags", "2018/01/07 13:02:34 [ERROR] got [INFO ] and [WARN ] tags\n"},
+	}
+	for _, tt := range tbl {
+		t.Run(tt.msg, func(t *testing.T) {
+			out := bytes.Buffer{}
+			l := New(Out(&out), Err(&out), LevelBraces)
+			l.now = func() time.Time { return time.Date(2018, 1, 7, 13, 2, 34, 0, time.Local) }
+			l.Logf(tt.msg)
+			assert.Equal(t, tt.want, out.String())
+		})
+	}
+}
+
 func TestLoggerWithTrace(t *testing.T) {
 	rout, rerr := bytes.NewBuffer([]byte{}), bytes.NewBuffer([]byte{})
 	l := New(Trace, Out(rout), Err(rerr))
@@ -629,6 +647,7 @@ func TestLoggerFormatSpacing(t *testing.T) {
 		{`[{{ .Level }}] {{ .Message }}`, "WARN test", "[WARN]  test\n"},
 		{`[{{- .Level -}}] {{.Message}}`, "WARN test", "[WARN]  test\n"},
 		{`[ {{.Level}} ] {{.Message}}`, "WARN [INFO ] test", "[ WARN  ] [INFO ] test\n"},
+		{`[{{.Level}}] {{.Message}}`, "WARN got [INFO ] tag", "[WARN]  got [INFO ] tag\n"},
 	}
 	for _, tt := range tbl {
 		t.Run(tt.format, func(t *testing.T) {
